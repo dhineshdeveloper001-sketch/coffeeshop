@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum OrderType {
+  PICKUP
+  DEMO_DELIVERY
+}
+
+enum OrderStatus {
+  PLACED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum CoffeeSize {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String
+  /// Stored in integer paise (e.g., ₹100 = 10000)
+  basePrice   Int
+  image       String
+  category    String      @default("SIGNATURE")
+  isAvailable Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[]
+
+  @@index([isAvailable, category])
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  orderNumber    String      @unique
+  customerName   String
+  phone          String
+  orderType      OrderType   @default(PICKUP)
+  /// All monetary amounts stored in integer paise
+  subtotal       Int
+  tax            Int
+  discount       Int         @default(0)
+  total          Int
+  status         OrderStatus @default(PLACED)
+  idempotencyKey String?     @unique
+  createdAt      DateTime    @default(now())
+  items          OrderItem[]
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model OrderItem {
+  id                  String     @id @default(cuid())
+  orderId             String
+  productId           String
+  productNameSnapshot String
+  selectedSize        CoffeeSize
+  /// Stored in integer paise
+  unitPrice           Int
+  quantity            Int
+  /// Stored in integer paise
+  totalPrice          Int
+  order               Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product             Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Feedback {
+  id           String   @id @default(cuid())
+  customerName String
+  rating       Int
+  message      String
+  isApproved   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([isApproved, createdAt])
+}
